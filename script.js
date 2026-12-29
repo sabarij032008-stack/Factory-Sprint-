@@ -465,9 +465,19 @@ function drawFloorConveyors() {
   });
 }
 
-function updatePresses() {
+const difficultyConfig = {
+  1: { pressFrequency: 1.0, armFrequency: 1.0, conveyorMultiplier: 1.0 },
+  2: { pressFrequency: 1.25, armFrequency: 1.25, conveyorMultiplier: 1.15 },
+};
+
+function getDifficulty() {
+  return difficultyConfig[gameState.level] || difficultyConfig[1];
+}
+
+function updatePresses(dt = 1) {
+  const { pressFrequency } = getDifficulty();
   industrialPresses.forEach((press) => {
-    press.phase += press.speed;
+    press.phase += press.speed * pressFrequency * dt;
     // Smooth cycle between raised (220) and lowered (press.hitFloorY)
     const cycle = (Math.sin(press.phase) + 1) / 2;
     const slam = Math.pow(cycle, 3);
@@ -561,9 +571,10 @@ function checkPressCollisions() {
   });
 }
 
-function updateRoboticArms() {
+function updateRoboticArms(dt = 1) {
+  const { armFrequency } = getDifficulty();
   roboticArms.forEach((arm) => {
-    arm.phase += arm.speed;
+    arm.phase += arm.speed * armFrequency * dt;
     const baseAngle = arm.inverted
       ? -Math.PI / 2 + Math.sin(arm.phase) * 0.75
       : Math.PI / 2 + Math.sin(arm.phase) * 0.75;
@@ -721,6 +732,7 @@ function updatePlayer(dt = 1) {
   player.y += player.vy * dt;
 
   // Apply conveyor belt push when player is on a floor belt
+  const { conveyorMultiplier } = getDifficulty();
   const playerCenterX = player.x + player.width / 2;
   const playerBottomY = player.y + player.height;
   floorConveyors.forEach((belt) => {
@@ -730,7 +742,7 @@ function updatePlayer(dt = 1) {
       playerBottomY >= belt.y &&
       playerBottomY <= belt.y + belt.height + 16
     ) {
-      player.x += belt.speed * dt;
+      player.x += belt.speed * conveyorMultiplier * dt;
     }
   });
 
@@ -964,8 +976,8 @@ function renderLoop(timestamp = 0) {
   if (!gameState.gameOver && !gameState.levelComplete) {
     gameState.time += dt;
     updateSmoke();
-    updatePresses();
-    updateRoboticArms();
+    updatePresses(dt);
+    updateRoboticArms(dt);
     updateMovingBlockers(dt);
     updatePlayer(dt);
     if (gameState.started) {
