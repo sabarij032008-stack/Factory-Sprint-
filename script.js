@@ -12,6 +12,7 @@ const gameState = {
   started: false,
   gameOver: false,
   levelComplete: false,
+  level: 1,
   levelName: "LEVEL 1 – TRAINING",
   lives: 3,
   distance: 0,
@@ -29,21 +30,55 @@ const finishGate = {
 
 const keys = {};
 
-const floorConveyors = [
-  { x: 220, y: 342, width: 210, height: 42, speed: 2.2 },
-  { x: 560, y: 448, width: 240, height: 42, speed: -2.0 },
-];
+let floorConveyors = [];
+let industrialPresses = [];
+let roboticArms = [];
+let movingBlockers = [];
 
-const industrialPresses = [
-  { x: 380, width: 64, phase: 0, speed: 0.045, y: 240, hitFloorY: 365 },
-  { x: 690, width: 64, phase: Math.PI, speed: 0.055, y: 240, hitFloorY: 420 },
-];
+function loadLevel(levelNum) {
+  gameState.level = levelNum;
+  if (levelNum === 1) {
+    gameState.levelName = "LEVEL 1 – TRAINING";
+    floorConveyors = [
+      { x: 220, y: 342, width: 210, height: 42, speed: 2.2 },
+      { x: 560, y: 448, width: 240, height: 42, speed: -2.0 },
+    ];
+    industrialPresses = [
+      { x: 380, width: 64, phase: 0, speed: 0.045, y: 240, hitFloorY: 365 },
+      { x: 690, width: 64, phase: Math.PI, speed: 0.055, y: 240, hitFloorY: 420 },
+    ];
+    roboticArms = [
+      { baseX: 290, baseY: 312, len1: 58, len2: 48, phase: 0, speed: 0.032, clawX: 0, clawY: 0 },
+      { baseX: 545, baseY: 536, len1: 62, len2: 50, phase: 2.1, speed: 0.042, clawX: 0, clawY: 0, inverted: true },
+      { baseX: 830, baseY: 312, len1: 56, len2: 46, phase: 4.2, speed: 0.038, clawX: 0, clawY: 0 },
+    ];
+    movingBlockers = [];
+  } else {
+    gameState.levelName = "LEVEL 2 – FACTORY RUSH";
+    floorConveyors = [
+      { x: 190, y: 340, width: 190, height: 40, speed: 3.4 },
+      { x: 430, y: 452, width: 200, height: 40, speed: -3.2 },
+      { x: 660, y: 360, width: 170, height: 40, speed: 3.0 },
+    ];
+    industrialPresses = [
+      { x: 300, width: 62, phase: 0, speed: 0.068, y: 240, hitFloorY: 365 },
+      { x: 520, width: 62, phase: 2.1, speed: 0.074, y: 240, hitFloorY: 425 },
+      { x: 740, width: 62, phase: 4.2, speed: 0.072, y: 240, hitFloorY: 380 },
+    ];
+    roboticArms = [
+      { baseX: 245, baseY: 312, len1: 60, len2: 50, phase: 0, speed: 0.052, clawX: 0, clawY: 0 },
+      { baseX: 440, baseY: 536, len1: 64, len2: 52, phase: 1.5, speed: 0.058, clawX: 0, clawY: 0, inverted: true },
+      { baseX: 640, baseY: 312, len1: 60, len2: 50, phase: 3.1, speed: 0.055, clawX: 0, clawY: 0 },
+      { baseX: 815, baseY: 536, len1: 62, len2: 48, phase: 4.7, speed: 0.06, clawX: 0, clawY: 0, inverted: true },
+    ];
+    movingBlockers = [
+      { x: 395, y: 350, width: 34, height: 46, minY: 336, maxY: 470, vy: 2.4 },
+      { x: 615, y: 460, width: 34, height: 46, minY: 336, maxY: 470, vy: -2.8 },
+    ];
+  }
+}
 
-const roboticArms = [
-  { baseX: 290, baseY: 312, len1: 58, len2: 48, phase: 0, speed: 0.032, clawX: 0, clawY: 0 },
-  { baseX: 545, baseY: 536, len1: 62, len2: 50, phase: 2.1, speed: 0.042, clawX: 0, clawY: 0, inverted: true },
-  { baseX: 830, baseY: 312, len1: 56, len2: 46, phase: 4.2, speed: 0.038, clawX: 0, clawY: 0 },
-];
+loadLevel(1);
 
 const player = {
   x: 140,
@@ -603,6 +638,49 @@ function checkArmCollisions() {
   });
 }
 
+function updateMovingBlockers(dt = 1) {
+  movingBlockers.forEach((b) => {
+    b.y += b.vy * dt;
+    if (b.y <= b.minY) {
+      b.y = b.minY;
+      b.vy = Math.abs(b.vy);
+    } else if (b.y >= b.maxY) {
+      b.y = b.maxY;
+      b.vy = -Math.abs(b.vy);
+    }
+  });
+}
+
+function drawMovingBlockers() {
+  movingBlockers.forEach((b) => {
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(b.x, b.y, b.width, b.height);
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(b.x, b.y, b.width, b.height);
+
+    // Hazard stripe on blocker
+    ctx.fillStyle = "#ef4444";
+    ctx.fillRect(b.x + 4, b.y + b.height / 2 - 4, b.width - 8, 8);
+  });
+}
+
+function checkBlockerCollisions() {
+  if (player.hitFlash > 0) return;
+
+  movingBlockers.forEach((b) => {
+    const overlaps =
+      player.x < b.x + b.width &&
+      player.x + player.width > b.x &&
+      player.y < b.y + b.height &&
+      player.y + player.height > b.y;
+
+    if (overlaps) {
+      applyDamage(player.x < b.x ? -6 : 6, player.vy >= 0 ? -3 : 3);
+    }
+  });
+}
+
 function updatePlayer(dt = 1) {
   if (!gameState.started) {
     // Gentle idle hover/engine vibration on start screen
@@ -858,7 +936,8 @@ function drawHUD() {
   ctx.restore();
 }
 
-function resetGame() {
+function resetGame(levelNum = gameState.level) {
+  loadLevel(levelNum);
   gameState.lives = 3;
   gameState.distance = 0;
   gameState.gameOver = false;
@@ -887,10 +966,12 @@ function renderLoop(timestamp = 0) {
     updateSmoke();
     updatePresses();
     updateRoboticArms();
+    updateMovingBlockers(dt);
     updatePlayer(dt);
     if (gameState.started) {
       checkPressCollisions();
       checkArmCollisions();
+      checkBlockerCollisions();
       checkFinishGate();
       gameState.scrollOffset -= 4 * dt;
       gameState.distance += 0.15 * dt;
@@ -900,6 +981,7 @@ function renderLoop(timestamp = 0) {
   drawFactoryBackground();
   drawFloorConveyors();
   drawFinishGate();
+  drawMovingBlockers();
   drawPlayer();
   drawPresses();
   drawRoboticArms();
@@ -912,10 +994,10 @@ startBtn.addEventListener("click", () => {
   startScreen.classList.add("hidden");
 });
 
-restartBtn.addEventListener("click", resetGame);
+restartBtn.addEventListener("click", () => resetGame(gameState.level));
 nextLevelBtn.addEventListener("click", () => {
-  gameState.levelName = "LEVEL 2 – FACTORY RUSH";
-  resetGame();
+  const next = gameState.level === 1 ? 2 : 1;
+  resetGame(next);
 });
 
 initSmoke();
