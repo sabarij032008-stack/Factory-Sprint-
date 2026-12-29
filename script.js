@@ -43,6 +43,9 @@ const player = {
 };
 
 window.addEventListener("keydown", (e) => {
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+    e.preventDefault();
+  }
   keys[e.code] = true;
 });
 
