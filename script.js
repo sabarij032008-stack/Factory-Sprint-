@@ -15,10 +15,15 @@ const gameState = {
   level: 1,
   levelName: "LEVEL 1 – TRAINING",
   lives: 3,
+  score: 0,
   distance: 0,
   scrollOffset: 0,
   time: 0,
   smokeParticles: [],
+  checkpoints: [
+    { x: 360, reached: false },
+    { x: 640, reached: false },
+  ],
 };
 
 const finishGate = {
@@ -538,7 +543,7 @@ function applyDamage(knockVx, knockVy) {
 
   if (gameState.lives <= 0) {
     gameState.gameOver = true;
-    finalScoreEl.textContent = `Distance: ${Math.floor(gameState.distance)}m`;
+    finalScoreEl.textContent = `Score: ${Math.floor(gameState.score)} | Distance: ${Math.floor(gameState.distance)}m`;
     gameOverScreen.classList.remove("hidden");
   }
 }
@@ -920,8 +925,32 @@ function drawFinishGate() {
   ctx.fillText("FINISH", finishGate.x + 16, finishGate.y - 12);
 }
 
+function drawCheckpoints() {
+  gameState.checkpoints.forEach((cp) => {
+    ctx.save();
+    ctx.strokeStyle = cp.reached ? "rgba(34, 197, 94, 0.55)" : "rgba(56, 189, 248, 0.55)";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.moveTo(cp.x, 322);
+    ctx.lineTo(cp.x, 530);
+    ctx.stroke();
+    ctx.restore();
+  });
+}
+
+function checkCheckpoints() {
+  gameState.checkpoints.forEach((cp) => {
+    if (!cp.reached && player.x + player.width / 2 >= cp.x) {
+      cp.reached = true;
+      gameState.score += 100;
+    }
+  });
+}
+
 function checkFinishGate() {
   if (player.x + player.width >= finishGate.x + 12) {
+    gameState.score += 500 + gameState.lives * 100;
     gameState.levelComplete = true;
     winScreen.classList.remove("hidden");
   }
@@ -932,29 +961,38 @@ function drawHUD() {
 
   ctx.save();
   ctx.fillStyle = "rgba(15, 18, 23, 0.72)";
-  ctx.fillRect(16, 14, 340, 38);
+  ctx.fillRect(16, 14, 470, 38);
   ctx.strokeStyle = "#f59e0b";
   ctx.lineWidth = 1.5;
-  ctx.strokeRect(16, 14, 340, 38);
+  ctx.strokeRect(16, 14, 470, 38);
 
   ctx.fillStyle = "#f4f4f6";
   ctx.font = "bold 14px sans-serif";
   ctx.textAlign = "left";
   ctx.fillText(`LIVES: ${"♥ ".repeat(gameState.lives).trim()}`, 28, 38);
 
+  ctx.fillStyle = "#38bdf8";
+  ctx.fillText(`SCORE: ${Math.floor(gameState.score)}`, 155, 38);
+
   ctx.fillStyle = "#fbbf24";
   ctx.textAlign = "right";
-  ctx.fillText(gameState.levelName, 342, 38);
+  ctx.fillText(gameState.levelName, 472, 38);
   ctx.restore();
 }
 
 function resetGame(levelNum = gameState.level) {
   loadLevel(levelNum);
   gameState.lives = 3;
+  if (levelNum === 1) {
+    gameState.score = 0;
+  }
   gameState.distance = 0;
   gameState.gameOver = false;
   gameState.levelComplete = false;
   gameState.started = true;
+  gameState.checkpoints.forEach((cp) => {
+    cp.reached = false;
+  });
   player.x = 140;
   player.y = 410;
   player.vx = 0;
@@ -984,14 +1022,19 @@ function renderLoop(timestamp = 0) {
       checkPressCollisions();
       checkArmCollisions();
       checkBlockerCollisions();
+      checkCheckpoints();
       checkFinishGate();
       gameState.scrollOffset -= 4 * dt;
       gameState.distance += 0.15 * dt;
+      if (player.hitFlash === 0) {
+        gameState.score += 0.25 * dt;
+      }
     }
   }
 
   drawFactoryBackground();
   drawFloorConveyors();
+  drawCheckpoints();
   drawFinishGate();
   drawMovingBlockers();
   drawPlayer();
