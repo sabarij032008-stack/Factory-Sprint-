@@ -36,6 +36,24 @@
         <button id="next-level-btn" type="button">Next Level</button>
       </div>
     </div>
+
+    <div id="pause-screen" class="overlay hidden">
+      <div class="start-card">
+        <span class="game-code">PAUSED</span>
+        <h2 class="game-title">Game Paused</h2>
+        <p class="game-subtitle">Press P or Esc to resume</p>
+        <button id="resume-btn" type="button">Resume</button>
+      </div>
+    </div>
+
+    <div id="victory-screen" class="overlay hidden">
+      <div class="start-card">
+        <span class="game-code">VICTORY</span>
+        <h2 class="game-title">Factory Conquered!</h2>
+        <p id="victory-score" class="game-subtitle">Final Score: 0</p>
+        <button id="victory-replay-btn" type="button">Play Again</button>
+      </div>
+    </div>
   </div>
 
   <script src="script.js"></script>

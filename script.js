@@ -6,10 +6,16 @@ const gameOverScreen = document.getElementById("gameover-screen");
 const restartBtn = document.getElementById("restart-btn");
 const winScreen = document.getElementById("win-screen");
 const nextLevelBtn = document.getElementById("next-level-btn");
+const pauseScreen = document.getElementById("pause-screen");
+const resumeBtn = document.getElementById("resume-btn");
+const victoryScreen = document.getElementById("victory-screen");
+const victoryScoreEl = document.getElementById("victory-score");
+const victoryReplayBtn = document.getElementById("victory-replay-btn");
 const finalScoreEl = document.getElementById("final-score");
 
 const gameState = {
   started: false,
+  paused: false,
   gameOver: false,
   levelComplete: false,
   level: 1,
@@ -101,9 +107,18 @@ const player = {
   hitFlash: 0,
 };
 
+function togglePause() {
+  if (!gameState.started || gameState.gameOver || gameState.levelComplete) return;
+  gameState.paused = !gameState.paused;
+  pauseScreen.classList.toggle("hidden", !gameState.paused);
+}
+
 window.addEventListener("keydown", (e) => {
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
     e.preventDefault();
+  }
+  if ((e.code === "Escape" || e.code === "KeyP") && !e.repeat) {
+    togglePause();
   }
   keys[e.code] = true;
 });
@@ -953,7 +968,12 @@ function checkFinishGate() {
   if (player.x + player.width >= finishGate.x + 12) {
     gameState.score += 500 + gameState.lives * 100;
     gameState.levelComplete = true;
-    winScreen.classList.remove("hidden");
+    if (gameState.level === 1) {
+      winScreen.classList.remove("hidden");
+    } else {
+      victoryScoreEl.textContent = `Final Score: ${Math.floor(gameState.score)}`;
+      victoryScreen.classList.remove("hidden");
+    }
   }
 }
 
@@ -1009,6 +1029,7 @@ function resetGame(levelNum = gameState.level) {
   gameState.distance = 0;
   gameState.gameOver = false;
   gameState.levelComplete = false;
+  gameState.paused = false;
   gameState.started = true;
   gameState.checkpoints.forEach((cp) => {
     cp.reached = false;
@@ -1020,6 +1041,8 @@ function resetGame(levelNum = gameState.level) {
   player.hitFlash = 0;
   gameOverScreen.classList.add("hidden");
   winScreen.classList.add("hidden");
+  pauseScreen.classList.add("hidden");
+  victoryScreen.classList.add("hidden");
 }
 
 let lastTimestamp = 0;
@@ -1031,7 +1054,7 @@ function renderLoop(timestamp = 0) {
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  if (!gameState.gameOver && !gameState.levelComplete) {
+  if (!gameState.paused && !gameState.gameOver && !gameState.levelComplete) {
     gameState.time += dt;
     updateSmoke();
     updatePresses(dt);
@@ -1079,10 +1102,9 @@ startBtn.addEventListener("click", () => {
 });
 
 restartBtn.addEventListener("click", () => resetGame(gameState.level));
-nextLevelBtn.addEventListener("click", () => {
-  const next = gameState.level === 1 ? 2 : 1;
-  resetGame(next);
-});
+resumeBtn.addEventListener("click", togglePause);
+nextLevelBtn.addEventListener("click", () => resetGame(2));
+victoryReplayBtn.addEventListener("click", () => resetGame(1));
 
 initSmoke();
 requestAnimationFrame(renderLoop);
