@@ -35,8 +35,9 @@ const player = {
   height: 44,
   vx: 0,
   vy: 0,
-  speed: 0.65,
-  friction: 0.86,
+  accel: 0.85,
+  maxSpeed: 6.5,
+  friction: 0.84,
   wheelAngle: 0,
   tilt: 0,
   hitFlash: 0,
@@ -576,23 +577,44 @@ function checkArmCollisions() {
   });
 }
 
-function updatePlayer() {
+function updatePlayer(dt = 1) {
   if (!gameState.started) {
     // Gentle idle hover/engine vibration on start screen
-    player.wheelAngle += 0.08;
+    player.wheelAngle += 0.08 * dt;
     return;
   }
 
-  if (keys.ArrowUp || keys.KeyW) player.vy -= player.speed;
-  if (keys.ArrowDown || keys.KeyS) player.vy += player.speed;
-  if (keys.ArrowLeft || keys.KeyA) player.vx -= player.speed;
-  if (keys.ArrowRight || keys.KeyD) player.vx += player.speed;
+  let inputX = 0;
+  let inputY = 0;
+  if (keys.ArrowUp || keys.KeyW) inputY -= 1;
+  if (keys.ArrowDown || keys.KeyS) inputY += 1;
+  if (keys.ArrowLeft || keys.KeyA) inputX -= 1;
+  if (keys.ArrowRight || keys.KeyD) inputX += 1;
 
-  player.vx *= player.friction;
-  player.vy *= player.friction;
+  // Normalize diagonal input for consistent speed
+  if (inputX !== 0 && inputY !== 0) {
+    const inv = 1 / Math.SQRT2;
+    inputX *= inv;
+    inputY *= inv;
+  }
 
-  player.x += player.vx;
-  player.y += player.vy;
+  player.vx += inputX * player.accel * dt;
+  player.vy += inputY * player.accel * dt;
+
+  const damping = Math.pow(player.friction, dt);
+  player.vx *= damping;
+  player.vy *= damping;
+
+  // Clamp to maxSpeed
+  const currentSpeed = Math.hypot(player.vx, player.vy);
+  if (currentSpeed > player.maxSpeed) {
+    const scale = player.maxSpeed / currentSpeed;
+    player.vx *= scale;
+    player.vy *= scale;
+  }
+
+  player.x += player.vx * dt;
+  player.y += player.vy * dt;
 
   // Apply conveyor belt push when player is on a floor belt
   const playerCenterX = player.x + player.width / 2;
@@ -604,7 +626,7 @@ function updatePlayer() {
       playerBottomY >= belt.y &&
       playerBottomY <= belt.y + belt.height + 16
     ) {
-      player.x += belt.speed;
+      player.x += belt.speed * dt;
     }
   });
 
@@ -771,7 +793,7 @@ function renderLoop(timestamp = 0) {
   updateSmoke();
   updatePresses();
   updateRoboticArms();
-  updatePlayer();
+  updatePlayer(dt);
   if (gameState.started) {
     checkPressCollisions();
     checkArmCollisions();
