@@ -17,6 +17,11 @@ const floorConveyors = [
   { x: 560, y: 448, width: 240, height: 42, speed: -2.0 },
 ];
 
+const industrialPresses = [
+  { x: 380, width: 64, phase: 0, speed: 0.045, y: 240, hitFloorY: 365 },
+  { x: 690, width: 64, phase: Math.PI, speed: 0.055, y: 240, hitFloorY: 420 },
+];
+
 const player = {
   x: 140,
   y: 410,
@@ -28,6 +33,7 @@ const player = {
   friction: 0.86,
   wheelAngle: 0,
   tilt: 0,
+  hitFlash: 0,
 };
 
 window.addEventListener("keydown", (e) => {
@@ -397,6 +403,91 @@ function drawFloorConveyors() {
   });
 }
 
+function updatePresses() {
+  industrialPresses.forEach((press) => {
+    press.phase += press.speed;
+    // Smooth cycle between raised (220) and lowered (press.hitFloorY)
+    const cycle = (Math.sin(press.phase) + 1) / 2;
+    const slam = Math.pow(cycle, 3);
+    press.y = 220 + slam * (press.hitFloorY - 220);
+    press.isWarning = cycle > 0.55 && cycle < 0.92;
+    press.isActive = slam > 0.78;
+  });
+}
+
+function drawPresses() {
+  industrialPresses.forEach((press) => {
+    const floorZoneY = press.hitFloorY + 18;
+
+    // Floor warning indicator
+    if (press.isWarning || press.isActive) {
+      const pulse = 0.35 + Math.abs(Math.sin(gameState.time * 0.25)) * 0.45;
+      ctx.fillStyle = press.isActive
+        ? `rgba(239, 68, 68, ${pulse})`
+        : `rgba(245, 158, 11, ${pulse})`;
+      ctx.fillRect(press.x - 4, floorZoneY - 12, press.width + 8, 28);
+
+      ctx.strokeStyle = press.isActive ? "#ef4444" : "#f59e0b";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(press.x - 4, floorZoneY - 12, press.width + 8, 28);
+    }
+
+    // Overhead press housing
+    ctx.fillStyle = "#1f242d";
+    ctx.fillRect(press.x - 6, 195, press.width + 12, 30);
+
+    // Warning beacon on housing
+    ctx.beginPath();
+    ctx.arc(press.x + press.width / 2, 192, 6, 0, Math.PI * 2);
+    ctx.fillStyle = press.isActive
+      ? "#ef4444"
+      : press.isWarning
+      ? "#fbbf24"
+      : "#4b5563";
+    ctx.fill();
+
+    // Hydraulic shaft
+    ctx.fillStyle = "#9ca3af";
+    ctx.fillRect(press.x + press.width / 2 - 8, 225, 16, press.y - 225);
+
+    // Heavy press head
+    ctx.fillStyle = "#374151";
+    ctx.fillRect(press.x, press.y, press.width, 28);
+    ctx.fillStyle = "#f59e0b";
+    ctx.fillRect(press.x, press.y + 22, press.width, 6);
+  });
+}
+
+function checkPressCollisions() {
+  if (player.hitFlash > 0) {
+    player.hitFlash -= 1;
+    return;
+  }
+
+  industrialPresses.forEach((press) => {
+    if (!press.isActive) return;
+
+    const pressBox = {
+      x: press.x,
+      y: press.y,
+      w: press.width,
+      h: 28,
+    };
+
+    const overlaps =
+      player.x < pressBox.x + pressBox.w &&
+      player.x + player.width > pressBox.x &&
+      player.y < pressBox.y + pressBox.h &&
+      player.y + player.height > pressBox.y;
+
+    if (overlaps) {
+      player.hitFlash = 45;
+      player.vx = -6;
+      player.vy = player.y < press.hitFloorY ? -4 : 4;
+    }
+  });
+}
+
 function updatePlayer() {
   if (!gameState.started) {
     // Gentle idle hover/engine vibration on start screen
@@ -491,6 +582,10 @@ function drawWheel(wx, wy, radius) {
 function drawPlayer() {
   const bounce = Math.sin(gameState.time * 0.25) * 1.2;
 
+  if (player.hitFlash > 0 && Math.floor(player.hitFlash / 4) % 2 === 0) {
+    return;
+  }
+
   ctx.save();
   ctx.translate(player.x + player.width / 2, player.y + player.height / 2 + bounce);
   ctx.rotate(player.tilt);
@@ -578,15 +673,17 @@ function drawPlayer() {
 function renderLoop() {
   gameState.time += 1;
   updateSmoke();
+  updatePresses();
   updatePlayer();
-
   if (gameState.started) {
+    checkPressCollisions();
     gameState.scrollOffset -= 4;
   }
 
   drawFactoryBackground();
   drawFloorConveyors();
   drawPlayer();
+  drawPresses();
   requestAnimationFrame(renderLoop);
 }
 
