@@ -8,6 +8,7 @@ const winScreen = document.getElementById("win-screen");
 const nextLevelBtn = document.getElementById("next-level-btn");
 const pauseScreen = document.getElementById("pause-screen");
 const resumeBtn = document.getElementById("resume-btn");
+const pauseRestartBtn = document.getElementById("pause-restart-btn");
 const victoryScreen = document.getElementById("victory-screen");
 const victoryScoreEl = document.getElementById("victory-score");
 const victoryReplayBtn = document.getElementById("victory-replay-btn");
@@ -1023,9 +1024,7 @@ function resetGame(levelNum = gameState.level) {
   loadLevel(levelNum);
   gameState.lives = 3;
   gameState.timeLeft = levelNum === 2 ? 25 : null;
-  if (levelNum === 1) {
-    gameState.score = 0;
-  }
+  gameState.score = 0;
   gameState.distance = 0;
   gameState.gameOver = false;
   gameState.levelComplete = false;
@@ -1102,6 +1101,7 @@ startBtn.addEventListener("click", () => {
 });
 
 restartBtn.addEventListener("click", () => resetGame(gameState.level));
+pauseRestartBtn.addEventListener("click", () => resetGame(gameState.level));
 resumeBtn.addEventListener("click", togglePause);
 nextLevelBtn.addEventListener("click", () => resetGame(2));
 victoryReplayBtn.addEventListener("click", () => resetGame(1));
