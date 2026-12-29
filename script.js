@@ -6,6 +6,7 @@ const startBtn = document.getElementById("start-btn");
 const gameState = {
   started: false,
   scrollOffset: 0,
+  time: 0,
   smokeParticles: [],
 };
 
@@ -13,114 +14,302 @@ function createSmokeParticle(x, y) {
   return {
     x,
     y,
-    radius: 6 + Math.random() * 10,
+    radius: 5 + Math.random() * 8,
     speedY: 0.35 + Math.random() * 0.45,
-    speedX: 0.2 + Math.random() * 0.3,
-    alpha: 0.45 + Math.random() * 0.25,
+    speedX: 0.15 + Math.random() * 0.25,
+    alpha: 0.35 + Math.random() * 0.2,
   };
 }
 
 function initSmoke() {
-  const stacks = [140, 420, 740];
-  stacks.forEach((sx) => {
+  const vents = [170, 520, 820];
+  vents.forEach((vx) => {
     for (let i = 0; i < 4; i++) {
-      const p = createSmokeParticle(sx + (Math.random() - 0.5) * 10, 115 - i * 24);
-      gameState.smokeParticles.push(p);
+      gameState.smokeParticles.push(
+        createSmokeParticle(vx + (Math.random() - 0.5) * 10, 120 - i * 20)
+      );
     }
   });
 }
 
 function updateSmoke() {
-  const stacks = [140, 420, 740];
+  const vents = [170, 520, 820];
   for (let i = gameState.smokeParticles.length - 1; i >= 0; i--) {
     const p = gameState.smokeParticles[i];
     p.y -= p.speedY;
     p.x += p.speedX;
-    p.radius += 0.08;
+    p.radius += 0.07;
     p.alpha -= 0.0022;
 
     if (p.alpha <= 0) {
-      const sx = stacks[Math.floor(Math.random() * stacks.length)];
-      gameState.smokeParticles[i] = createSmokeParticle(sx, 115);
+      const vx = vents[Math.floor(Math.random() * vents.length)];
+      gameState.smokeParticles[i] = createSmokeParticle(vx, 125);
     }
   }
 }
 
-function drawFactoryBackground() {
-  const { width, height } = canvas;
+function drawFactoryWalls(width) {
+  // Base steel wall
+  const wallGrad = ctx.createLinearGradient(0, 0, 0, 310);
+  wallGrad.addColorStop(0, "#191d24");
+  wallGrad.addColorStop(1, "#262c36");
+  ctx.fillStyle = wallGrad;
+  ctx.fillRect(0, 0, width, 310);
 
-  // Industrial sky gradient
-  const skyGrad = ctx.createLinearGradient(0, 0, 0, height * 0.65);
-  skyGrad.addColorStop(0, "#181c24");
-  skyGrad.addColorStop(1, "#2c3340");
-  ctx.fillStyle = skyGrad;
-  ctx.fillRect(0, 0, width, height);
+  // Horizontal wall panels & seams
+  ctx.strokeStyle = "#14181f";
+  ctx.lineWidth = 2;
+  for (let y = 55; y < 300; y += 55) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(width, y);
+    ctx.stroke();
+  }
 
-  // Smokestacks
-  const stacks = [
-    { x: 125, w: 30, h: 170 },
-    { x: 405, w: 34, h: 190 },
-    { x: 725, w: 28, h: 160 },
-  ];
-  stacks.forEach((s) => {
-    ctx.fillStyle = "#222630";
-    ctx.fillRect(s.x, 290 - s.h, s.w, s.h);
-    ctx.fillStyle = "#f59e0b";
-    ctx.fillRect(s.x - 2, 290 - s.h, s.w + 4, 8);
+  // Vertical steel I-beam columns
+  for (let x = 40; x < width; x += 220) {
+    ctx.fillStyle = "#1d222b";
+    ctx.fillRect(x, 0, 26, 310);
+    ctx.fillStyle = "#313846";
+    ctx.fillRect(x + 4, 0, 5, 310);
+    ctx.fillStyle = "#12151b";
+    ctx.fillRect(x + 22, 0, 4, 310);
+
+    // Rivets on column
+    ctx.fillStyle = "#4b5563";
+    for (let ry = 20; ry < 295; ry += 36) {
+      ctx.beginPath();
+      ctx.arc(x + 13, ry, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Overhead ventilation duct
+  ctx.fillStyle = "#20252f";
+  ctx.fillRect(0, 14, width, 24);
+  ctx.fillStyle = "#323947";
+  ctx.fillRect(0, 14, width, 4);
+}
+
+function drawOverheadLights(width) {
+  const lampPositions = [150, 370, 590, 810];
+  lampPositions.forEach((lx, idx) => {
+    const flicker = 0.92 + Math.sin(gameState.time * 0.08 + idx * 1.7) * 0.06;
+
+    // Hanging cord
+    ctx.strokeStyle = "#111318";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(lx, 0);
+    ctx.lineTo(lx, 44);
+    ctx.stroke();
+
+    // Light cone
+    const coneGrad = ctx.createRadialGradient(lx, 56, 8, lx, 180, 165);
+    coneGrad.addColorStop(0, `rgba(253, 224, 71, ${0.26 * flicker})`);
+    coneGrad.addColorStop(0.55, `rgba(251, 191, 36, ${0.09 * flicker})`);
+    coneGrad.addColorStop(1, "rgba(251, 191, 36, 0)");
+    ctx.fillStyle = coneGrad;
+    ctx.beginPath();
+    ctx.moveTo(lx - 18, 52);
+    ctx.lineTo(lx + 18, 52);
+    ctx.lineTo(lx + 125, 310);
+    ctx.lineTo(lx - 125, 310);
+    ctx.closePath();
+    ctx.fill();
+
+    // Lamp shade
+    ctx.fillStyle = "#374151";
+    ctx.beginPath();
+    ctx.moveTo(lx - 22, 54);
+    ctx.lineTo(lx + 22, 54);
+    ctx.lineTo(lx + 12, 42);
+    ctx.lineTo(lx - 12, 42);
+    ctx.closePath();
+    ctx.fill();
+
+    // Glowing bulb
+    ctx.fillStyle = `rgba(254, 240, 138, ${flicker})`;
+    ctx.beginPath();
+    ctx.arc(lx, 55, 6, 0, Math.PI);
+    ctx.fill();
   });
+}
 
-  // Smoke particles
+function drawMachines() {
+  // Machine 1: Heavy hydraulic press (left)
+  ctx.fillStyle = "#2b323d";
+  ctx.fillRect(105, 135, 110, 145);
+  ctx.fillStyle = "#3b4454";
+  ctx.fillRect(115, 145, 90, 26);
+
+  // Animated piston
+  const pistonOffset = Math.sin(gameState.time * 0.05) * 14;
+  ctx.fillStyle = "#9ca3af";
+  ctx.fillRect(150, 171, 20, 32 + pistonOffset);
+  ctx.fillStyle = "#f59e0b";
+  ctx.fillRect(132, 202 + pistonOffset, 56, 14);
+
+  // Machine 2: Boiler & pipes with pressure gauge (center)
+  ctx.fillStyle = "#272e38";
+  ctx.fillRect(455, 125, 120, 155);
+  ctx.fillStyle = "#4b5563";
+  ctx.fillRect(445, 150, 15, 100);
+  ctx.fillRect(575, 165, 18, 85);
+
+  // Pressure gauge
+  ctx.beginPath();
+  ctx.arc(515, 170, 18, 0, Math.PI * 2);
+  ctx.fillStyle = "#e5e7eb";
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#1f2937";
+  ctx.stroke();
+
+  const needleAngle = -Math.PI * 0.7 + Math.sin(gameState.time * 0.07) * 0.5;
+  ctx.beginPath();
+  ctx.moveTo(515, 170);
+  ctx.lineTo(515 + Math.cos(needleAngle) * 13, 170 + Math.sin(needleAngle) * 13);
+  ctx.strokeStyle = "#ef4444";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Machine 3: Rotating gear assembly (right)
+  const gearX = 785;
+  const gearY = 185;
+  ctx.fillStyle = "#252b34";
+  ctx.fillRect(725, 130, 120, 150);
+
+  ctx.save();
+  ctx.translate(gearX, gearY);
+  ctx.rotate(gameState.time * 0.025);
+  ctx.fillStyle = "#6b7280";
+  for (let i = 0; i < 8; i++) {
+    ctx.rotate(Math.PI / 4);
+    ctx.fillRect(-5, -34, 10, 68);
+  }
+  ctx.beginPath();
+  ctx.arc(0, 0, 24, 0, Math.PI * 2);
+  ctx.fillStyle = "#4b5563";
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(0, 0, 9, 0, Math.PI * 2);
+  ctx.fillStyle = "#1f242d";
+  ctx.fill();
+  ctx.restore();
+
+  // Steam/smoke from vents
   gameState.smokeParticles.forEach((p) => {
     ctx.beginPath();
     ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
     ctx.fillStyle = `rgba(180, 190, 205, ${p.alpha})`;
     ctx.fill();
   });
+}
 
-  // Factory silhouette buildings
-  const buildings = [
-    { x: 0, w: 180, h: 140 },
-    { x: 175, w: 140, h: 110 },
-    { x: 310, w: 190, h: 165 },
-    { x: 495, w: 160, h: 125 },
-    { x: 650, w: 170, h: 150 },
-    { x: 815, w: 150, h: 130 },
+function drawWarningSigns() {
+  const signs = [
+    { x: 295, y: 120, label: "CAUTION" },
+    { x: 650, y: 115, label: "DANGER" },
   ];
-  buildings.forEach((b) => {
-    const topY = 300 - b.h;
-    ctx.fillStyle = "#1f242d";
-    ctx.fillRect(b.x, topY, b.w, b.h);
 
-    // Sawtooth roof accent
-    ctx.fillStyle = "#2b313d";
+  signs.forEach((s) => {
+    // Sign plate
+    ctx.fillStyle = "#f59e0b";
+    ctx.fillRect(s.x, s.y, 68, 42);
+    ctx.strokeStyle = "#111827";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(s.x, s.y, 68, 42);
+
+    // Warning triangle
+    ctx.fillStyle = "#111827";
     ctx.beginPath();
-    ctx.moveTo(b.x, topY);
-    ctx.lineTo(b.x + b.w * 0.5, topY - 18);
-    ctx.lineTo(b.x + b.w, topY);
+    ctx.moveTo(s.x + 34, s.y + 6);
+    ctx.lineTo(s.x + 46, s.y + 24);
+    ctx.lineTo(s.x + 22, s.y + 24);
     ctx.closePath();
     ctx.fill();
 
-    // Lit factory windows
-    ctx.fillStyle = "rgba(251, 191, 36, 0.25)";
-    for (let wx = b.x + 18; wx < b.x + b.w - 22; wx += 32) {
-      for (let wy = topY + 20; wy < 280; wy += 30) {
-        ctx.fillRect(wx, wy, 14, 16);
-      }
-    }
-  });
+    ctx.fillStyle = "#f59e0b";
+    ctx.font = "bold 11px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("!", s.x + 34, s.y + 22);
 
-  // Factory floor / racing track
-  ctx.fillStyle = "#2d323b";
-  ctx.fillRect(0, 300, width, height - 300);
+    ctx.fillStyle = "#111827";
+    ctx.font = "bold 9px sans-serif";
+    ctx.fillText(s.label, s.x + 34, s.y + 36);
+  });
+}
+
+function drawConveyorBelt(width) {
+  const beltY = 266;
+  const beltH = 22;
+
+  // Support legs
+  ctx.fillStyle = "#181c23";
+  for (let lx = 60; lx < width; lx += 160) {
+    ctx.fillRect(lx, beltY + beltH, 10, 24);
+  }
+
+  // Belt body
+  ctx.fillStyle = "#14171d";
+  ctx.fillRect(0, beltY, width, beltH);
+  ctx.fillStyle = "#374151";
+  ctx.fillRect(0, beltY, width, 4);
+  ctx.fillRect(0, beltY + beltH - 4, width, 4);
+
+  // Moving rollers
+  const rollerStep = 36;
+  const rollerOffset = (gameState.time * 1.5) % rollerStep;
+  ctx.fillStyle = "#6b7280";
+  for (let rx = -rollerStep + rollerOffset; rx < width + rollerStep; rx += rollerStep) {
+    ctx.beginPath();
+    ctx.arc(rx, beltY + beltH / 2, 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Moving crates on conveyor
+  const crateStep = 210;
+  const crateOffset = (gameState.time * 1.5) % crateStep;
+  for (let cx = -crateStep + crateOffset; cx < width + crateStep; cx += crateStep) {
+    ctx.fillStyle = "#b45309";
+    ctx.fillRect(cx, beltY - 22, 30, 22);
+    ctx.strokeStyle = "#78350f";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(cx, beltY - 22, 30, 22);
+    ctx.fillStyle = "#fbbf24";
+    ctx.fillRect(cx + 4, beltY - 17, 22, 4);
+  }
+}
+
+function drawMetalFloor(width, height) {
+  // Brushed metal floor
+  const floorGrad = ctx.createLinearGradient(0, 310, 0, height);
+  floorGrad.addColorStop(0, "#333944");
+  floorGrad.addColorStop(1, "#22262e");
+  ctx.fillStyle = floorGrad;
+  ctx.fillRect(0, 310, width, height - 310);
+
+  // Metal floor plate seams
+  ctx.strokeStyle = "rgba(17, 24, 39, 0.55)";
+  ctx.lineWidth = 2;
+  const plateStep = 120;
+  const plateOffset = gameState.scrollOffset % plateStep;
+  for (let x = -plateStep + plateOffset; x < width + plateStep; x += plateStep) {
+    ctx.beginPath();
+    ctx.moveTo(x, 322);
+    ctx.lineTo(x, height);
+    ctx.stroke();
+  }
 
   // Hazard stripe curb along top of track
   const stripeWidth = 40;
   const offset = gameState.scrollOffset % (stripeWidth * 2);
   for (let x = -stripeWidth * 2 + offset; x < width + stripeWidth; x += stripeWidth * 2) {
     ctx.fillStyle = "#f59e0b";
-    ctx.fillRect(x, 300, stripeWidth, 12);
+    ctx.fillRect(x, 310, stripeWidth, 12);
     ctx.fillStyle = "#181b22";
-    ctx.fillRect(x + stripeWidth, 300, stripeWidth, 12);
+    ctx.fillRect(x + stripeWidth, 310, stripeWidth, 12);
   }
 
   // Track lane dashes
@@ -128,12 +317,24 @@ function drawFactoryBackground() {
   const dashStep = 80;
   const dashOffset = gameState.scrollOffset % dashStep;
   for (let x = -dashStep + dashOffset; x < width + dashStep; x += dashStep) {
-    ctx.fillRect(x, 415, 42, 6);
+    ctx.fillRect(x, 425, 42, 6);
   }
 }
 
+function drawFactoryBackground() {
+  const { width, height } = canvas;
+  drawFactoryWalls(width);
+  drawOverheadLights(width);
+  drawMachines();
+  drawWarningSigns();
+  drawConveyorBelt(width);
+  drawMetalFloor(width, height);
+}
+
 function renderLoop() {
+  gameState.time += 1;
   updateSmoke();
+
   if (gameState.started) {
     gameState.scrollOffset -= 4;
   }
