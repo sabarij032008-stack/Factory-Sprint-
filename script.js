@@ -2,9 +2,15 @@ const canvas = document.getElementById("game-canvas");
 const ctx = canvas.getContext("2d");
 const startScreen = document.getElementById("start-screen");
 const startBtn = document.getElementById("start-btn");
+const gameOverScreen = document.getElementById("gameover-screen");
+const restartBtn = document.getElementById("restart-btn");
+const finalScoreEl = document.getElementById("final-score");
 
 const gameState = {
   started: false,
+  gameOver: false,
+  lives: 3,
+  distance: 0,
   scrollOffset: 0,
   time: 0,
   smokeParticles: [],
@@ -468,6 +474,19 @@ function drawPresses() {
   });
 }
 
+function applyDamage(knockVx, knockVy) {
+  player.hitFlash = 50;
+  player.vx = knockVx;
+  player.vy = knockVy;
+  gameState.lives = Math.max(0, gameState.lives - 1);
+
+  if (gameState.lives <= 0) {
+    gameState.gameOver = true;
+    finalScoreEl.textContent = `Distance: ${Math.floor(gameState.distance)}m`;
+    gameOverScreen.classList.remove("hidden");
+  }
+}
+
 function checkPressCollisions() {
   if (player.hitFlash > 0) {
     player.hitFlash -= 1;
@@ -491,9 +510,7 @@ function checkPressCollisions() {
       player.y + player.height > pressBox.y;
 
     if (overlaps) {
-      player.hitFlash = 45;
-      player.vx = -6;
-      player.vy = player.y < press.hitFloorY ? -4 : 4;
+      applyDamage(-6, player.y < press.hitFloorY ? -4 : 4);
     }
   });
 }
@@ -570,9 +587,7 @@ function checkArmCollisions() {
     const dist = Math.hypot(dx, dy);
 
     if (dist < 34) {
-      player.hitFlash = 45;
-      player.vx = dx >= 0 ? 5.5 : -5.5;
-      player.vy = dy >= 0 ? 4.5 : -4.5;
+      applyDamage(dx >= 0 ? 5.5 : -5.5, dy >= 0 ? 4.5 : -4.5);
     }
   });
 }
@@ -780,6 +795,39 @@ function drawPlayer() {
   ctx.restore();
 }
 
+function drawHUD() {
+  if (!gameState.started) return;
+
+  ctx.save();
+  ctx.fillStyle = "rgba(15, 18, 23, 0.72)";
+  ctx.fillRect(16, 14, 210, 38);
+  ctx.strokeStyle = "#f59e0b";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(16, 14, 210, 38);
+
+  ctx.fillStyle = "#f4f4f6";
+  ctx.font = "bold 14px sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText(`LIVES: ${"♥ ".repeat(gameState.lives).trim()}`, 28, 38);
+  ctx.fillStyle = "#fbbf24";
+  ctx.textAlign = "right";
+  ctx.fillText(`${Math.floor(gameState.distance)}m`, 214, 38);
+  ctx.restore();
+}
+
+function resetGame() {
+  gameState.lives = 3;
+  gameState.distance = 0;
+  gameState.gameOver = false;
+  gameState.started = true;
+  player.x = 140;
+  player.y = 410;
+  player.vx = 0;
+  player.vy = 0;
+  player.hitFlash = 0;
+  gameOverScreen.classList.add("hidden");
+}
+
 let lastTimestamp = 0;
 
 function renderLoop(timestamp = 0) {
@@ -789,15 +837,18 @@ function renderLoop(timestamp = 0) {
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  gameState.time += dt;
-  updateSmoke();
-  updatePresses();
-  updateRoboticArms();
-  updatePlayer(dt);
-  if (gameState.started) {
-    checkPressCollisions();
-    checkArmCollisions();
-    gameState.scrollOffset -= 4 * dt;
+  if (!gameState.gameOver) {
+    gameState.time += dt;
+    updateSmoke();
+    updatePresses();
+    updateRoboticArms();
+    updatePlayer(dt);
+    if (gameState.started) {
+      checkPressCollisions();
+      checkArmCollisions();
+      gameState.scrollOffset -= 4 * dt;
+      gameState.distance += 0.15 * dt;
+    }
   }
 
   drawFactoryBackground();
@@ -805,6 +856,7 @@ function renderLoop(timestamp = 0) {
   drawPlayer();
   drawPresses();
   drawRoboticArms();
+  drawHUD();
   requestAnimationFrame(renderLoop);
 }
 
@@ -812,6 +864,8 @@ startBtn.addEventListener("click", () => {
   gameState.started = true;
   startScreen.classList.add("hidden");
 });
+
+restartBtn.addEventListener("click", resetGame);
 
 initSmoke();
 requestAnimationFrame(renderLoop);
