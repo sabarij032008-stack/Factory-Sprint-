@@ -755,8 +755,16 @@ function drawPlayer() {
   ctx.restore();
 }
 
-function renderLoop() {
-  gameState.time += 1;
+let lastTimestamp = 0;
+
+function renderLoop(timestamp = 0) {
+  const rawDt = lastTimestamp ? (timestamp - lastTimestamp) / 16.6667 : 1;
+  const dt = Math.min(rawDt, 2.5);
+  lastTimestamp = timestamp;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  gameState.time += dt;
   updateSmoke();
   updatePresses();
   updateRoboticArms();
@@ -764,7 +772,7 @@ function renderLoop() {
   if (gameState.started) {
     checkPressCollisions();
     checkArmCollisions();
-    gameState.scrollOffset -= 4;
+    gameState.scrollOffset -= 4 * dt;
   }
 
   drawFactoryBackground();
@@ -781,4 +789,4 @@ startBtn.addEventListener("click", () => {
 });
 
 initSmoke();
-renderLoop();
+requestAnimationFrame(renderLoop);
