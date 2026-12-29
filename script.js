@@ -4,16 +4,27 @@ const startScreen = document.getElementById("start-screen");
 const startBtn = document.getElementById("start-btn");
 const gameOverScreen = document.getElementById("gameover-screen");
 const restartBtn = document.getElementById("restart-btn");
+const winScreen = document.getElementById("win-screen");
+const replayBtn = document.getElementById("replay-btn");
 const finalScoreEl = document.getElementById("final-score");
 
 const gameState = {
   started: false,
   gameOver: false,
+  levelComplete: false,
+  levelName: "LEVEL 1 – TRAINING",
   lives: 3,
   distance: 0,
   scrollOffset: 0,
   time: 0,
   smokeParticles: [],
+};
+
+const finishGate = {
+  x: 880,
+  y: 330,
+  width: 48,
+  height: 190,
 };
 
 const keys = {};
@@ -795,23 +806,55 @@ function drawPlayer() {
   ctx.restore();
 }
 
+function drawFinishGate() {
+  // Checkered finish line strip
+  const sq = 16;
+  for (let row = 0; row < finishGate.height / sq; row++) {
+    for (let col = 0; col < 2; col++) {
+      ctx.fillStyle = (row + col) % 2 === 0 ? "#f8fafc" : "#111827";
+      ctx.fillRect(
+        finishGate.x + col * sq,
+        finishGate.y + row * sq,
+        sq,
+        sq
+      );
+    }
+  }
+
+  // Finish banner
+  ctx.fillStyle = "#22c55e";
+  ctx.fillRect(finishGate.x - 10, finishGate.y - 26, 52, 20);
+  ctx.fillStyle = "#111827";
+  ctx.font = "bold 11px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("FINISH", finishGate.x + 16, finishGate.y - 12);
+}
+
+function checkFinishGate() {
+  if (player.x + player.width >= finishGate.x + 12) {
+    gameState.levelComplete = true;
+    winScreen.classList.remove("hidden");
+  }
+}
+
 function drawHUD() {
   if (!gameState.started) return;
 
   ctx.save();
   ctx.fillStyle = "rgba(15, 18, 23, 0.72)";
-  ctx.fillRect(16, 14, 210, 38);
+  ctx.fillRect(16, 14, 340, 38);
   ctx.strokeStyle = "#f59e0b";
   ctx.lineWidth = 1.5;
-  ctx.strokeRect(16, 14, 210, 38);
+  ctx.strokeRect(16, 14, 340, 38);
 
   ctx.fillStyle = "#f4f4f6";
   ctx.font = "bold 14px sans-serif";
   ctx.textAlign = "left";
   ctx.fillText(`LIVES: ${"♥ ".repeat(gameState.lives).trim()}`, 28, 38);
+
   ctx.fillStyle = "#fbbf24";
   ctx.textAlign = "right";
-  ctx.fillText(`${Math.floor(gameState.distance)}m`, 214, 38);
+  ctx.fillText(gameState.levelName, 342, 38);
   ctx.restore();
 }
 
@@ -819,6 +862,7 @@ function resetGame() {
   gameState.lives = 3;
   gameState.distance = 0;
   gameState.gameOver = false;
+  gameState.levelComplete = false;
   gameState.started = true;
   player.x = 140;
   player.y = 410;
@@ -826,6 +870,7 @@ function resetGame() {
   player.vy = 0;
   player.hitFlash = 0;
   gameOverScreen.classList.add("hidden");
+  winScreen.classList.add("hidden");
 }
 
 let lastTimestamp = 0;
@@ -837,7 +882,7 @@ function renderLoop(timestamp = 0) {
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  if (!gameState.gameOver) {
+  if (!gameState.gameOver && !gameState.levelComplete) {
     gameState.time += dt;
     updateSmoke();
     updatePresses();
@@ -846,6 +891,7 @@ function renderLoop(timestamp = 0) {
     if (gameState.started) {
       checkPressCollisions();
       checkArmCollisions();
+      checkFinishGate();
       gameState.scrollOffset -= 4 * dt;
       gameState.distance += 0.15 * dt;
     }
@@ -853,6 +899,7 @@ function renderLoop(timestamp = 0) {
 
   drawFactoryBackground();
   drawFloorConveyors();
+  drawFinishGate();
   drawPlayer();
   drawPresses();
   drawRoboticArms();
@@ -866,6 +913,7 @@ startBtn.addEventListener("click", () => {
 });
 
 restartBtn.addEventListener("click", resetGame);
+replayBtn.addEventListener("click", resetGame);
 
 initSmoke();
 requestAnimationFrame(renderLoop);
