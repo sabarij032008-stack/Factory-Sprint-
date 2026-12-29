@@ -16,6 +16,7 @@ const gameState = {
   levelName: "LEVEL 1 – TRAINING",
   lives: 3,
   score: 0,
+  timeLeft: null,
   distance: 0,
   scrollOffset: 0,
   time: 0,
@@ -960,29 +961,48 @@ function drawHUD() {
   if (!gameState.started) return;
 
   ctx.save();
-  ctx.fillStyle = "rgba(15, 18, 23, 0.72)";
-  ctx.fillRect(16, 14, 470, 38);
+  // Top HUD bar
+  ctx.fillStyle = "rgba(15, 18, 23, 0.8)";
+  ctx.fillRect(16, 12, canvas.width - 32, 42);
   ctx.strokeStyle = "#f59e0b";
   ctx.lineWidth = 1.5;
-  ctx.strokeRect(16, 14, 470, 38);
+  ctx.strokeRect(16, 12, canvas.width - 32, 42);
 
-  ctx.fillStyle = "#f4f4f6";
   ctx.font = "bold 14px sans-serif";
   ctx.textAlign = "left";
-  ctx.fillText(`LIVES: ${"♥ ".repeat(gameState.lives).trim()}`, 28, 38);
 
+  // Player status & lives
+  const statusText = player.hitFlash > 0 ? "HIT!" : "READY";
+  ctx.fillStyle = player.hitFlash > 0 ? "#ef4444" : "#22c55e";
+  ctx.fillText(`STATUS: ${statusText}`, 28, 38);
+
+  ctx.fillStyle = "#f4f4f6";
+  ctx.fillText(`LIVES: ${"♥ ".repeat(gameState.lives).trim()}`, 155, 38);
+
+  // Score
   ctx.fillStyle = "#38bdf8";
-  ctx.fillText(`SCORE: ${Math.floor(gameState.score)}`, 155, 38);
+  ctx.fillText(`SCORE: ${Math.floor(gameState.score)}`, 290, 38);
 
+  // Timer
+  if (gameState.timeLeft === null) {
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillText("TIME: NO LIMIT", 435, 38);
+  } else {
+    ctx.fillStyle = gameState.timeLeft <= 5 ? "#ef4444" : "#fbbf24";
+    ctx.fillText(`TIME: ${Math.max(0, gameState.timeLeft).toFixed(1)}s`, 435, 38);
+  }
+
+  // Level
   ctx.fillStyle = "#fbbf24";
   ctx.textAlign = "right";
-  ctx.fillText(gameState.levelName, 472, 38);
+  ctx.fillText(gameState.levelName, canvas.width - 28, 38);
   ctx.restore();
 }
 
 function resetGame(levelNum = gameState.level) {
   loadLevel(levelNum);
   gameState.lives = 3;
+  gameState.timeLeft = levelNum === 2 ? 25 : null;
   if (levelNum === 1) {
     gameState.score = 0;
   }
@@ -1028,6 +1048,15 @@ function renderLoop(timestamp = 0) {
       gameState.distance += 0.15 * dt;
       if (player.hitFlash === 0) {
         gameState.score += 0.25 * dt;
+      }
+      if (gameState.timeLeft !== null) {
+        gameState.timeLeft -= dt / 60;
+        if (gameState.timeLeft <= 0) {
+          gameState.timeLeft = 0;
+          gameState.gameOver = true;
+          finalScoreEl.textContent = `Time's Up! Score: ${Math.floor(gameState.score)}`;
+          gameOverScreen.classList.remove("hidden");
+        }
       }
     }
   }
