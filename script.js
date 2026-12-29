@@ -12,6 +12,11 @@ const gameState = {
 
 const keys = {};
 
+const floorConveyors = [
+  { x: 220, y: 342, width: 210, height: 42, speed: 2.2 },
+  { x: 560, y: 448, width: 240, height: 42, speed: -2.0 },
+];
+
 const player = {
   x: 140,
   y: 410,
@@ -354,6 +359,44 @@ function drawFactoryBackground() {
   drawMetalFloor(width, height);
 }
 
+function drawFloorConveyors() {
+  floorConveyors.forEach((belt) => {
+    // Belt frame
+    ctx.fillStyle = "#181c24";
+    ctx.fillRect(belt.x - 4, belt.y - 4, belt.width + 8, belt.height + 8);
+
+    // Belt surface
+    ctx.fillStyle = "#262b35";
+    ctx.fillRect(belt.x, belt.y, belt.width, belt.height);
+
+    // Animated directional chevrons
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(belt.x, belt.y, belt.width, belt.height);
+    ctx.clip();
+
+    const step = 28;
+    const dir = belt.speed >= 0 ? 1 : -1;
+    const offset = ((gameState.time * belt.speed * 1.4) % step + step) % step;
+
+    ctx.strokeStyle = belt.speed >= 0 ? "#22c55e" : "#f59e0b";
+    ctx.lineWidth = 3;
+    for (let cx = belt.x - step + offset; cx < belt.x + belt.width + step; cx += step) {
+      ctx.beginPath();
+      ctx.moveTo(cx - 6 * dir, belt.y + 8);
+      ctx.lineTo(cx + 6 * dir, belt.y + belt.height / 2);
+      ctx.lineTo(cx - 6 * dir, belt.y + belt.height - 8);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Side rollers
+    ctx.fillStyle = "#6b7280";
+    ctx.fillRect(belt.x - 4, belt.y, 4, belt.height);
+    ctx.fillRect(belt.x + belt.width, belt.y, 4, belt.height);
+  });
+}
+
 function updatePlayer() {
   if (!gameState.started) {
     // Gentle idle hover/engine vibration on start screen
@@ -371,6 +414,20 @@ function updatePlayer() {
 
   player.x += player.vx;
   player.y += player.vy;
+
+  // Apply conveyor belt push when player is on a floor belt
+  const playerCenterX = player.x + player.width / 2;
+  const playerBottomY = player.y + player.height;
+  floorConveyors.forEach((belt) => {
+    if (
+      playerCenterX >= belt.x &&
+      playerCenterX <= belt.x + belt.width &&
+      playerBottomY >= belt.y &&
+      playerBottomY <= belt.y + belt.height + 16
+    ) {
+      player.x += belt.speed;
+    }
+  });
 
   // Clamp player within the metal floor racing track
   const minX = 40;
@@ -528,6 +585,7 @@ function renderLoop() {
   }
 
   drawFactoryBackground();
+  drawFloorConveyors();
   drawPlayer();
   requestAnimationFrame(renderLoop);
 }
