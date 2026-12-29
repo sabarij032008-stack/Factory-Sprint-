@@ -10,6 +10,29 @@ const gameState = {
   smokeParticles: [],
 };
 
+const keys = {};
+
+const player = {
+  x: 140,
+  y: 410,
+  width: 92,
+  height: 44,
+  vx: 0,
+  vy: 0,
+  speed: 0.65,
+  friction: 0.86,
+  wheelAngle: 0,
+  tilt: 0,
+};
+
+window.addEventListener("keydown", (e) => {
+  keys[e.code] = true;
+});
+
+window.addEventListener("keyup", (e) => {
+  keys[e.code] = false;
+});
+
 function createSmokeParticle(x, y) {
   return {
     x,
@@ -331,15 +354,181 @@ function drawFactoryBackground() {
   drawMetalFloor(width, height);
 }
 
+function updatePlayer() {
+  if (!gameState.started) {
+    // Gentle idle hover/engine vibration on start screen
+    player.wheelAngle += 0.08;
+    return;
+  }
+
+  if (keys.ArrowUp || keys.KeyW) player.vy -= player.speed;
+  if (keys.ArrowDown || keys.KeyS) player.vy += player.speed;
+  if (keys.ArrowLeft || keys.KeyA) player.vx -= player.speed;
+  if (keys.ArrowRight || keys.KeyD) player.vx += player.speed;
+
+  player.vx *= player.friction;
+  player.vy *= player.friction;
+
+  player.x += player.vx;
+  player.y += player.vy;
+
+  // Clamp player within the metal floor racing track
+  const minX = 40;
+  const maxX = canvas.width - player.width - 30;
+  const minY = 336;
+  const maxY = canvas.height - player.height - 16;
+
+  if (player.x < minX) {
+    player.x = minX;
+    player.vx = 0;
+  } else if (player.x > maxX) {
+    player.x = maxX;
+    player.vx = 0;
+  }
+
+  if (player.y < minY) {
+    player.y = minY;
+    player.vy = 0;
+  } else if (player.y > maxY) {
+    player.y = maxY;
+    player.vy = 0;
+  }
+
+  player.tilt = player.vy * 0.035;
+  player.wheelAngle += 0.25 + player.vx * 0.03;
+}
+
+function drawWheel(wx, wy, radius) {
+  ctx.save();
+  ctx.translate(wx, wy);
+  ctx.rotate(player.wheelAngle);
+
+  // Tire
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.fillStyle = "#111827";
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#4b5563";
+  ctx.stroke();
+
+  // Rim & spokes
+  ctx.beginPath();
+  ctx.arc(0, 0, radius * 0.55, 0, Math.PI * 2);
+  ctx.fillStyle = "#9ca3af";
+  ctx.fill();
+
+  ctx.strokeStyle = "#1f2937";
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 4; i++) {
+    ctx.rotate(Math.PI / 2);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(radius * 0.55, 0);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function drawPlayer() {
+  const bounce = Math.sin(gameState.time * 0.25) * 1.2;
+
+  ctx.save();
+  ctx.translate(player.x + player.width / 2, player.y + player.height / 2 + bounce);
+  ctx.rotate(player.tilt);
+
+  // Ground shadow
+  ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+  ctx.beginPath();
+  ctx.ellipse(0, 22 - bounce, 44, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Exhaust flame when active
+  if (gameState.started) {
+    const flameLen = 14 + Math.random() * 10 + Math.max(0, player.vx) * 2;
+    const flameGrad = ctx.createLinearGradient(-46, 4, -46 - flameLen, 4);
+    flameGrad.addColorStop(0, "#fef08a");
+    flameGrad.addColorStop(0.5, "#f97316");
+    flameGrad.addColorStop(1, "rgba(239, 68, 68, 0)");
+    ctx.fillStyle = flameGrad;
+    ctx.beginPath();
+    ctx.moveTo(-44, 0);
+    ctx.lineTo(-44 - flameLen, 5);
+    ctx.lineTo(-44, 10);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Rear spoiler
+  ctx.fillStyle = "#1f2937";
+  ctx.fillRect(-44, -18, 12, 6);
+  ctx.fillRect(-38, -12, 5, 10);
+
+  // Main racer chassis
+  const bodyGrad = ctx.createLinearGradient(-42, -14, 46, 14);
+  bodyGrad.addColorStop(0, "#ea580c");
+  bodyGrad.addColorStop(0.6, "#f59e0b");
+  bodyGrad.addColorStop(1, "#fbbf24");
+  ctx.fillStyle = bodyGrad;
+
+  ctx.beginPath();
+  ctx.moveTo(-42, 10);
+  ctx.lineTo(-42, -6);
+  ctx.lineTo(-18, -14);
+  ctx.lineTo(20, -14);
+  ctx.lineTo(44, -2);
+  ctx.lineTo(46, 10);
+  ctx.closePath();
+  ctx.fill();
+
+  // Racing stripe
+  ctx.fillStyle = "#181b22";
+  ctx.fillRect(-32, -2, 68, 5);
+
+  // Cockpit / windshield
+  ctx.fillStyle = "#38bdf8";
+  ctx.beginPath();
+  ctx.moveTo(-10, -12);
+  ctx.lineTo(14, -12);
+  ctx.lineTo(22, -4);
+  ctx.lineTo(-14, -4);
+  ctx.closePath();
+  ctx.fill();
+
+  // Headlight glow
+  ctx.fillStyle = "#fef08a";
+  ctx.fillRect(42, -2, 5, 6);
+  const beamGrad = ctx.createLinearGradient(47, 1, 130, 1);
+  beamGrad.addColorStop(0, "rgba(254, 240, 138, 0.35)");
+  beamGrad.addColorStop(1, "rgba(254, 240, 138, 0)");
+  ctx.fillStyle = beamGrad;
+  ctx.beginPath();
+  ctx.moveTo(47, -2);
+  ctx.lineTo(130, -16);
+  ctx.lineTo(130, 18);
+  ctx.lineTo(47, 4);
+  ctx.closePath();
+  ctx.fill();
+
+  // Wheels
+  drawWheel(-26, 12, 12);
+  drawWheel(26, 12, 12);
+
+  ctx.restore();
+}
+
 function renderLoop() {
   gameState.time += 1;
   updateSmoke();
+  updatePlayer();
 
   if (gameState.started) {
     gameState.scrollOffset -= 4;
   }
 
   drawFactoryBackground();
+  drawPlayer();
   requestAnimationFrame(renderLoop);
 }
 
