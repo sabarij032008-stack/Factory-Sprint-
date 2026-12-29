@@ -5,7 +5,7 @@ const startBtn = document.getElementById("start-btn");
 const gameOverScreen = document.getElementById("gameover-screen");
 const restartBtn = document.getElementById("restart-btn");
 const winScreen = document.getElementById("win-screen");
-const replayBtn = document.getElementById("replay-btn");
+const nextLevelBtn = document.getElementById("next-level-btn");
 const finalScoreEl = document.getElementById("final-score");
 
 const gameState = {
@@ -913,7 +913,10 @@ startBtn.addEventListener("click", () => {
 });
 
 restartBtn.addEventListener("click", resetGame);
-replayBtn.addEventListener("click", resetGame);
+nextLevelBtn.addEventListener("click", () => {
+  gameState.levelName = "LEVEL 2 – FACTORY RUSH";
+  resetGame();
+});
 
 initSmoke();
 requestAnimationFrame(renderLoop);
