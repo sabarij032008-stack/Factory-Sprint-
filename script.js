@@ -22,6 +22,12 @@ const industrialPresses = [
   { x: 690, width: 64, phase: Math.PI, speed: 0.055, y: 240, hitFloorY: 420 },
 ];
 
+const roboticArms = [
+  { baseX: 290, baseY: 312, len1: 58, len2: 48, phase: 0, speed: 0.032, clawX: 0, clawY: 0 },
+  { baseX: 545, baseY: 536, len1: 62, len2: 50, phase: 2.1, speed: 0.042, clawX: 0, clawY: 0, inverted: true },
+  { baseX: 830, baseY: 312, len1: 56, len2: 46, phase: 4.2, speed: 0.038, clawX: 0, clawY: 0 },
+];
+
 const player = {
   x: 140,
   y: 410,
@@ -488,6 +494,85 @@ function checkPressCollisions() {
   });
 }
 
+function updateRoboticArms() {
+  roboticArms.forEach((arm) => {
+    arm.phase += arm.speed;
+    const baseAngle = arm.inverted
+      ? -Math.PI / 2 + Math.sin(arm.phase) * 0.75
+      : Math.PI / 2 + Math.sin(arm.phase) * 0.75;
+    const elbowAngle = baseAngle + Math.cos(arm.phase * 1.4) * 0.65;
+
+    arm.jointX = arm.baseX + Math.cos(baseAngle) * arm.len1;
+    arm.jointY = arm.baseY + Math.sin(baseAngle) * arm.len1;
+    arm.clawX = arm.jointX + Math.cos(elbowAngle) * arm.len2;
+    arm.clawY = arm.jointY + Math.sin(elbowAngle) * arm.len2;
+  });
+}
+
+function drawRoboticArms() {
+  roboticArms.forEach((arm) => {
+    // Base pedestal
+    ctx.fillStyle = "#1f242d";
+    ctx.beginPath();
+    ctx.arc(arm.baseX, arm.baseY, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Upper arm segment
+    ctx.strokeStyle = "#4b5563";
+    ctx.lineWidth = 10;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(arm.baseX, arm.baseY);
+    ctx.lineTo(arm.jointX, arm.jointY);
+    ctx.stroke();
+
+    // Forearm segment
+    ctx.strokeStyle = "#9ca3af";
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(arm.jointX, arm.jointY);
+    ctx.lineTo(arm.clawX, arm.clawY);
+    ctx.stroke();
+
+    // Elbow joint
+    ctx.fillStyle = "#f59e0b";
+    ctx.beginPath();
+    ctx.arc(arm.jointX, arm.jointY, 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Hazard claw / gripper head
+    ctx.fillStyle = "#ef4444";
+    ctx.beginPath();
+    ctx.arc(arm.clawX, arm.clawY, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#111827";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+}
+
+function checkArmCollisions() {
+  if (player.hitFlash > 0) return;
+
+  const px = player.x + player.width / 2;
+  const py = player.y + player.height / 2;
+
+  roboticArms.forEach((arm) => {
+    const dx = px - arm.clawX;
+    const dy = py - arm.clawY;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist < 34) {
+      player.hitFlash = 45;
+      player.vx = dx >= 0 ? 5.5 : -5.5;
+      player.vy = dy >= 0 ? 4.5 : -4.5;
+    }
+  });
+}
+
 function updatePlayer() {
   if (!gameState.started) {
     // Gentle idle hover/engine vibration on start screen
@@ -674,9 +759,11 @@ function renderLoop() {
   gameState.time += 1;
   updateSmoke();
   updatePresses();
+  updateRoboticArms();
   updatePlayer();
   if (gameState.started) {
     checkPressCollisions();
+    checkArmCollisions();
     gameState.scrollOffset -= 4;
   }
 
@@ -684,6 +771,7 @@ function renderLoop() {
   drawFloorConveyors();
   drawPlayer();
   drawPresses();
+  drawRoboticArms();
   requestAnimationFrame(renderLoop);
 }
 
